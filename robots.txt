@@ -1,47 +1,49 @@
 User-agent: *
-Allow: /
-Disallow: /admin.html
-Disallow: /api.php
-Disallow: /backups/
+Allow: /articul/
+Disallow: /articul/admin.html
+Disallow: /articul/api.php
+Disallow: /articul/backups/
 
 User-agent: Yandex
-Allow: /
-Disallow: /admin.html
-Disallow: /api.php
-Disallow: /backups/
+Allow: /articul/
+Disallow: /articul/admin.html
+Disallow: /articul/api.php
+Disallow: /articul/backups/
 
 User-agent: Googlebot
-Allow: /
-Disallow: /admin.html
-Disallow: /api.php
-Disallow: /backups/
+Allow: /articul/
+Disallow: /articul/admin.html
+Disallow: /articul/api.php
+Disallow: /articul/backups/
 
 User-agent: GPTBot
-Allow: /
-Disallow: /admin.html
-Disallow: /api.php
-Disallow: /backups/
+Allow: /articul/
+Disallow: /articul/admin.html
+Disallow: /articul/api.php
+Disallow: /articul/backups/
 
 User-agent: ClaudeBot
-Allow: /
-Disallow: /admin.html
-Disallow: /api.php
-Disallow: /backups/
+Allow: /articul/
+Disallow: /articul/admin.html
+Disallow: /articul/api.php
+Disallow: /articul/backups/
 
 User-agent: PerplexityBot
-Allow: /
-Disallow: /admin.html
-Disallow: /api.php
-Disallow: /backups/
+Allow: /articul/
+Disallow: /articul/admin.html
+Disallow: /articul/api.php
+Disallow: /articul/backups/
 
 User-agent: Google-Extended
-Allow: /
-Disallow: /admin.html
-Disallow: /api.php
-Disallow: /backups/
+Allow: /articul/
+Disallow: /articul/admin.html
+Disallow: /articul/api.php
+Disallow: /articul/backups/
 
 User-agent: YandexAdditional
-Allow: /
-Disallow: /admin.html
-Disallow: /api.php
-Disallow: /backups/
+Allow: /articul/
+Disallow: /articul/admin.html
+Disallow: /articul/api.php
+Disallow: /articul/backups/
+
+Sitemap: https://eleasing1.github.io/articul/sitemap.xml

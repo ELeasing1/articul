@@ -190,6 +190,11 @@ a{color:var(--accent2)}
 .help h4{font:400 20px/1.2 var(--serif);margin:18px 0 6px}
 .help p,.help li{color:var(--muted);font-size:13px;line-height:1.6}
 .help ol,.help ul{padding-left:18px;margin:6px 0}
+.card .sub-h{margin:16px 0 8px;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--faint)}
+.mod ol.hint{padding-left:18px;margin:8px 0 4px}.mod ol.hint li{margin:4px 0}.mod a,.toast a{color:var(--accent2)}
+.mod details summary{cursor:pointer;color:var(--muted);font-size:13px}
+.gh-note{display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-size:12px;color:var(--faint)}
+.gh-note svg{flex:none;width:14px;height:14px;margin-top:2px}
 @media (max-width:1100px){.body{grid-template-columns:350px 1fr}.seg button span{display:none}}
 </style>
 </head>
@@ -276,8 +281,10 @@ const dataSize = d => d ? Math.round((d.length - d.indexOf(',') - 1) * 0.75) : 0
 const isVideoData = d => /^data:video\//.test(d || '');
 const blobToDataURL = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(b); });
 function dataToBytes(d) { const b = atob(d.slice(d.indexOf(',') + 1)); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
-const mimeOf = d => (d || '').slice(5, d.indexOf(';'));
+const mimeOf = d => { d = d || ''; return d.slice(5, d.indexOf(';')); };
 const EXT = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/svg+xml': 'svg', 'video/mp4': 'mp4', 'video/webm': 'webm' };
+const MIME = Object.assign(Object.fromEntries(Object.entries(EXT).map(([m, e]) => [e, m])), { jpeg: 'image/jpeg' });
+const mimeByName = u => MIME[(String(u).split('?')[0].split('.').pop() || '').toLowerCase()] || 'application/octet-stream';
 function toast(msg, kind = '', ms = 3800) { const t = h('div', { class: 'toast ' + kind }, msg); $('#toasts').append(t); setTimeout(() => t.remove(), ms); }
 function download(name, blob) { const a = h('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
 function modal(title, body, actions = [], wide = false) {
@@ -286,7 +293,7 @@ function modal(title, body, actions = [], wide = false) {
     const close = v => { bg.remove(); document.removeEventListener('keydown', onKey); resolve(v); };
     const onKey = e => { if (e.key === 'Escape') close(null); };
     const box = h('div', { class: 'mod' + (wide ? ' wide' : '') }, h('h3', null, title), body,
-      actions.length ? h('div', { class: 'acts' }, actions.map(a => h('button', { class: 'btn' + (a.pri ? ' pri' : '') + (a.danger ? ' danger' : ''), onclick: () => { const v = a.value !== undefined ? a.value : (a.get ? a.get() : true); if (v !== false) close(v); } }, a.label))) : null);
+      actions.length ? h('div', { class: 'acts' }, actions.map(a => h('button', { class: 'btn' + (a.pri ? ' pri' : '') + (a.danger ? ' danger' : ''), onclick: () => { if (a.value !== undefined) return close(a.value); const v = a.get ? a.get() : true; if (v !== false) close(v); } }, a.label))) : null);
     bg.append(box); bg.addEventListener('mousedown', e => { if (e.target === bg) close(null); });
     document.addEventListener('keydown', onKey); document.body.append(bg);
     const f = box.querySelector('input,textarea'); f && setTimeout(() => f.focus(), 30);
@@ -309,13 +316,14 @@ const DEFAULT_CFG = {
   seo: { title: '', description: '', keywords: '', domain: '', index: true, ogTitle: '', ogDesc: '', ogImage: 'hero', yandexVerif: '', googleVerif: '', metrika: '', ga: '', orgName: 'ARTIKUL', altName: '', founding: '', llms: '' },
   design: { preloader: true, cursor: true, grain: true, smooth: true, motion: true, smoothDuration: 1.25, vars: {}, serif: '', sans: '', gfonts: '', hs: 1, bodySize: 16, favicon: '' },
   code: { css: '', head: '', body: '' },
+  github: {"owner": "eleasing1", "repo": "articul", "branch": "main", "dir": ""},
 };
 const COLOR_VARS = [['ink', 'Тёмный фон'], ['ivory', 'Светлый текст'], ['paper', 'Светлый фон'], ['studio', 'Студийный фон'], ['grey', 'Серый фон'], ['red', 'Красный фон'], ['brass', 'Акцент (латунь)'], ['brass-d', 'Акцент на светлом']];
 const THEMES = { dark: ['Тёмная', 'ink'], light: ['Светлая', 'paper'], studio: ['Студия', 'studio'], grey: ['Серая', 'grey'], red: ['Красная', 'red'] };
 const SERIFS = [['Cormorant — встроенный', "'Cormorant','Cormorant Garamond','Times New Roman',serif", ''], ['Playfair Display', "'Playfair Display',Georgia,serif", 'Playfair+Display:ital,wght@0,400;0,500;1,400'], ['Cormorant Garamond', "'Cormorant Garamond',Georgia,serif", 'Cormorant+Garamond:ital,wght@0,300;0,500;1,300'], ['Lora', "'Lora',Georgia,serif", 'Lora:ital,wght@0,400;0,500;1,400'], ['Prata', "'Prata',Georgia,serif", 'Prata'], ['Georgia — системный', 'Georgia,serif', '']];
 const SANS = [['Jost — встроенный', "'Jost','Helvetica Neue',Arial,sans-serif", ''], ['Montserrat', "'Montserrat',Arial,sans-serif", 'Montserrat:wght@300;400;500'], ['Inter', "'Inter',Arial,sans-serif", 'Inter:wght@300;400;500'], ['Manrope', "'Manrope',Arial,sans-serif", 'Manrope:wght@300;400;500'], ['Helvetica / Arial — системный', "'Helvetica Neue',Arial,sans-serif", '']];
 const TAGN = { H1: 'Главный заголовок', H2: 'Заголовок', H3: 'Подзаголовок', H4: 'Подзаголовок', P: 'Абзац', A: 'Ссылка', IMG: 'Фото', VIDEO: 'Видео', FIGURE: 'Блок с фото', FIGCAPTION: 'Подпись', LI: 'Пункт', UL: 'Список', OL: 'Список', DL: 'Характеристики', DT: 'Название', DD: 'Значение', BLOCKQUOTE: 'Цитата', SPAN: 'Текст', B: 'Текст', EM: 'Курсив', STRONG: 'Жирный', DIV: 'Блок', SECTION: 'Раздел', ARTICLE: 'Карточка', DETAILS: 'Вопрос-ответ', SUMMARY: 'Вопрос', BUTTON: 'Кнопка', SVG: 'Графика', HEADER: 'Шапка', NAV: 'Меню', FOOTER: 'Подвал', I: 'Знак', SMALL: 'Мелкий текст', SUP: 'Надпись', MAIN: 'Страница', TEXTPATH: 'Текст по кругу', TEXT: 'Текст', G: 'Группа', PATH: 'Линия' };
-const ATTR_LABELS = { href: 'Адрес ссылки', alt: 'Описание фото (для поиска и незрячих)', 'aria-label': 'Описание для поиска и незрячих', 'data-cursor': 'Подпись курсора при наведении', 'data-title': 'Название в шапке', 'data-speed': 'Скорость параллакса (1 — без него)', 'data-shift': 'Сдвиг кадра в «абажуре» на компьютере, %', 'data-shift-m': 'Сдвиг кадра вниз на телефоне, %', 'data-dir': 'Направление ленты (1 или -1)', 'data-product': 'Тип товара (для поисковиков)', title: 'Подсказка' };
+const ATTR_LABELS = { href: 'Адрес ссылки', alt: 'Описание фото (для поиска и незрячих)', 'aria-label': 'Описание для поиска и незрячих', 'data-cursor': 'Подпись курсора при наведении', 'data-title': 'Название в шапке', 'data-speed': 'Скорость параллакса (1 — без него)', 'data-shift': 'Сдвиг кадра в «абажуре» на компьютере, %', 'data-shift-m': 'Сдвиг кадра вниз на телефоне, %', 'data-dir': 'Направление ленты (1 или -1)', 'data-product': 'Тип товара (для поисковиков)', 'data-cat': 'Категория в каталоге', 'data-f': 'Код категории фильтра', 'data-filter': 'Включить фильтр каталога при переходе', 'data-inq': 'Что писать в запросе цены', 'data-group': 'Группа меню', 'data-menu': 'Название пункта меню', 'data-nomenu': 'Не показывать в меню', 'data-nav': 'Пункт шапки, который подсвечивается', 'data-price': 'Цена', title: 'Подсказка' };
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 /* ---------- шаблоны новых разделов ---------- */
@@ -336,12 +344,18 @@ window.__adminMedia = k => S.media.get(k) || '';
 async function boot() {
   bindTop();
   const draft = await idb.get('draft');
+  const pending = !!(draft && draft.t > (draft.savedAt || 0));
   if (/^https?:/.test(location.protocol)) {
-    try { const r = await fetch('api.php?action=ping', { cache: 'no-store' }); if (r.ok) { const j = await r.json(); if (j && j.ok) S.server = j; } } catch (e) { }
-    try {
-      const r = await fetch('index.html', { cache: 'no-store' });
-      if (r.ok) { const t = await r.text(); if (t.includes('id="site-config"')) { if (draft && draft.t > (draft.savedAt || 0) && await askDraft(draft)) return restoreDraft(draft); return loadSite(t, 'index.html', new URL('index.html', location.href).href, 'server'); } }
-    } catch (e) { }
+    const onPages = !!ghFromLocation();
+    if (!onPages) try { const r = await fetch('api.php?action=ping', { cache: 'no-store' }); if (r.ok) { const j = await r.json(); if (j && j.ok) S.server = j; } } catch (e) { }
+    let t = null;
+    if (!(onPages && ghToken())) try { const r = await fetch('index.html?_=' + Date.now(), { cache: 'no-store' }); if (r.ok) { t = await r.text(); if (!t.includes('id="site-config"')) t = null; } } catch (e) { }
+    if (t || onPages && ghToken()) {
+      if (pending && await askDraft(draft)) return restoreDraft(draft);
+      if (onPages && ghToken()) { try { return await ghOpen(); } catch (e) { toast('GitHub: ' + e.message + ' Открываю опубликованную версию.', 'err', 9000); } }
+      if (!t) try { const r = await fetch('index.html?_=' + Date.now(), { cache: 'no-store' }); if (r.ok) t = await r.text(); } catch (e) { }
+      if (t && t.includes('id="site-config"')) return loadSite(t, 'index.html', new URL('index.html', location.href).href, onPages ? 'pages' : 'server');
+    }
   }
   showWelcome(draft);
 }
@@ -358,13 +372,15 @@ function showWelcome(draft) {
   drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); const f = e.dataTransfer.files[0]; f && readFile(f); };
   const ex = $('#welcomeExtra'); ex.innerHTML = '';
   if (draft) ex.append(h('button', { class: 'btn', onclick: () => restoreDraft(draft) }, 'Продолжить черновик от ' + new Date(draft.t).toLocaleString('ru-RU')));
+  ex.append(h('button', { class: 'btn', onclick: async () => { if (ghToken() || await ghConnect('Вставьте ключ — и админка откроет последнюю версию сайта прямо из репозитория.')) { try { await ghOpen(); } catch (e) { toast(e.message, 'err', 9000); } } } }, 'Открыть сайт с GitHub'));
 }
 async function readFile(f) {
   const t = await f.text();
   if (!t.includes('id="site-config"')) return toast('Это не файл сайта ARTIKUL: откройте index.html из папки «Итоговый сайт»', 'err', 6000);
   loadSite(t, f.name, null, 'file');
 }
-async function loadSite(text, name, baseURL, source) {
+async function loadSite(text, name, baseURL, source, o = {}) {
+  const loadedSha = await gitSha(new TextEncoder().encode(text)); // отпечаток открытой версии: по нему видно, не изменили ли сайт с другого устройства
   $('#welcome').classList.add('hidden');
   const media = new Map();
   text = text.replace(/<script type="text\/plain" id="m-([\w-]+)"[^>]*>([\s\S]*?)<\/script>\s*/g, (m, k, v) => { media.set(k, v.trim()); return ''; });
@@ -374,9 +390,14 @@ async function loadSite(text, name, baseURL, source) {
     let map = {}; try { map = JSON.parse(mm.textContent); } catch (e) { }
     mm.remove();
     const miss = [];
+    const sources = o.sources || (baseURL ? [u => fetch(new URL(u, baseURL))] : []);
     await Promise.all(Object.entries(map).map(async ([k, u]) => {
       if (media.has(k)) return;
-      try { if (!baseURL) throw 0; const r = await fetch(new URL(u, baseURL)); if (!r.ok) throw 0; media.set(k, await blobToDataURL(await r.blob())); } catch (e) { miss.push(k); }
+      if (o.reuse && o.reuse.has(k)) { media.set(k, o.reuse.get(k)); return; }
+      for (const get of sources) {
+        try { const r = await get(u); if (!r || !r.ok) continue; media.set(k, await blobToDataURL(new Blob([await r.arrayBuffer()], { type: mimeByName(u) }))); return; } catch (e) { }
+      }
+      miss.push(k);
     }));
     if (miss.length) toast('Не удалось загрузить ' + miss.length + ' медиафайлов. Откройте админку на сайте, где лежит папка media.', 'err', 8000);
   }
@@ -387,7 +408,7 @@ async function loadSite(text, name, baseURL, source) {
   cfg = merge(structuredClone(DEFAULT_CFG), cfg);
   if (!Object.keys(cfg.design.vars).length) cfg.design.vars = readVars(doc);
   $$('[data-custom],[data-gen]', doc).forEach(el => el.remove());
-  Object.assign(S, { doc, frozen, media, cfg, fileName: name, base: baseURL, source, sel: null, hist: [], fut: [], dirty: false, seq: 0 });
+  Object.assign(S, { doc, frozen, media, cfg, fileName: name, base: baseURL, source, sel: null, hist: [], fut: [], dirty: false, seq: 0, loadedSha, ghHead: o.head || null, pubMark: 1 });
   assignEids(doc.documentElement);
   S.hist = [snap('Открыт сайт')];
   renderTop(); renderTabs(); renderPanel(); buildPreview(false);
@@ -446,12 +467,12 @@ function goHistory(i) { while (S.hist.length - 1 > i) S.fut.push(S.hist.pop()); 
 function afterHistory(msg) { S.dirty = true; if (S.sel && !M(S.sel)) S.sel = null; renderTop(); renderPanel(); buildPreview(true); autosave(); toast(msg); }
 const autosave = debounce(() => {
   if (!S.doc) return;
-  idb.set('draft', { t: Date.now(), savedAt: S.savedAt, html: S.doc.documentElement.outerHTML, cfg: S.cfg, frozen: S.frozen, media: [...S.media], fileName: S.fileName, base: S.base, source: S.source });
+  idb.set('draft', { t: Date.now(), savedAt: S.savedAt, html: S.doc.documentElement.outerHTML, cfg: S.cfg, frozen: S.frozen, media: [...S.media], fileName: S.fileName, base: S.base, source: S.source, loadedSha: S.loadedSha, ghHead: S.ghHead });
 }, 1500);
 function restoreDraft(d) {
   $('#welcome').classList.add('hidden');
   S.doc = new DOMParser().parseFromString('<!doctype html>' + d.html, 'text/html');
-  Object.assign(S, { cfg: merge(structuredClone(DEFAULT_CFG), d.cfg), frozen: d.frozen, media: new Map(d.media), fileName: d.fileName || 'index.html', base: d.base, source: d.source, seq: 0, sel: null, fut: [], dirty: true });
+  Object.assign(S, { cfg: merge(structuredClone(DEFAULT_CFG), d.cfg), frozen: d.frozen, media: new Map(d.media), fileName: d.fileName || 'index.html', base: d.base, source: d.source, seq: 0, sel: null, fut: [], dirty: true, loadedSha: d.loadedSha || null, ghHead: d.ghHead || null, pubMark: 1 });
   $$('[data-eid]', S.doc).forEach(e => { S.seq = Math.max(S.seq, +e.getAttribute('data-eid') || 0); });
   assignEids(S.doc.documentElement);
   S.hist = [snap('Черновик')];
@@ -565,6 +586,9 @@ function bridge() {
   window.__BRIDGE__ = {
     select: function (id, scroll) {
       selId = id;
+      var A = window.__ARTIKUL__, el0 = selEl(), inq = d.getElementById('inq');
+      if (A && inq) { var inI = !!(el0 && el0.closest && el0.closest('#inq')), io = inq.classList.contains('open'); if (inI && !io && A.openInquiry) A.openInquiry(''); else if (!inI && io && A.closeInquiry) A.closeInquiry(); }
+      if (A) { var inM = !!(el0 && el0.closest && el0.closest('#menu')), mo = de.classList.contains('menu-open'); if (inM && !mo && A.openMenu) A.openMenu(); else if (!inM && mo && A.closeMenu) A.closeMenu(); }
       function go() { var el = selEl(); if (!el) return; var r = el.getBoundingClientRect(); if (!r.height || r.top >= 70 && r.bottom <= innerHeight - 40) return; var y = r.top + scrollY - Math.max(90, (innerHeight - Math.min(r.height, innerHeight)) / 2); window.__ARTIKUL__ ? window.__ARTIKUL__.scrollTo(Math.max(0, y)) : scrollTo(0, y); draw(); }
       if (scroll) { go(); setTimeout(go, 450); setTimeout(go, 1200); setTimeout(go, 2600); }
       draw();
@@ -621,6 +645,11 @@ function nameOf(el) {
   if (c.contains('sec-l')) return 'Метка раздела';
   if (el.hasAttribute('data-num') || el.hasAttribute('data-idx')) return 'Номер (ставится сам)';
   if (el.hasAttribute('data-c')) return 'Контакт: ' + el.getAttribute('data-c');
+  if (el.hasAttribute('data-price')) return 'Цена';
+  if (el.hasAttribute('data-pn')) return 'Название товара';
+  if (el.hasAttribute('data-pd')) return 'Подпись товара';
+  if (c.contains('chip')) return 'Кнопка фильтра';
+  if (c.contains('ask') || el.hasAttribute('data-inq')) return 'Кнопка «Узнать цену»';
   if (el.tagName === 'A' && !el.closest('nav')) return 'Ссылка';
   if (el.hasAttribute('data-item') && el.tagName !== 'IMG') return 'Элемент списка';
   return TAGN[el.tagName.toUpperCase()] || TAGN[(el.localName || '').toUpperCase()] || el.tagName.toLowerCase();
@@ -749,20 +778,31 @@ function bindTop() {
 function renderTop() {
   const fi = $('#fileInfo');
   fi.classList.toggle('dirty', S.dirty);
-  fi.querySelector('em').textContent = (S.source === 'server' ? 'Сайт на сервере' : S.fileName) + (S.dirty ? ' · есть несохранённые правки' : ' · сохранено');
+  const g = ghRepo(), src = { server: 'Сайт на сервере', github: 'GitHub · ' + g.owner + '/' + g.repo, pages: 'Сайт на GitHub Pages' }[S.source] || S.fileName;
+  const dep = S.ghDeploy && { building: ' · GitHub обновляет сайт…', live: ' · опубликовано', error: ' · ошибка сборки на GitHub', slow: ' · GitHub обновляет сайт дольше обычного' }[S.ghDeploy.state];
+  fi.querySelector('em').textContent = src + (S.dirty ? ' · есть несохранённые правки' : dep || ' · сохранено');
+  $('#saveBtn').lastChild.textContent = ghToken() ? 'Опубликовать' : 'Сохранить';
   $('#undoBtn').disabled = S.hist.length < 2; $('#redoBtn').disabled = !S.fut.length;
 }
 function toggleSaveMenu() {
   const m = $('#saveMenu'); m.innerHTML = '';
   const it = (icon, title, sub, fn, dis) => h('button', { onclick: () => { m.classList.add('hidden'); fn(); }, disabled: dis }, h('span', { html: icon }), h('div', null, h('b', null, title), h('small', null, sub)));
   const I = { up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/></svg>', file: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M12 11v6M9 14l3 3 3-3"/></svg>', zip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 3v2M12 7v2M12 11v2M10 15h4v3h-4z"/></svg>', open: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 7h6l2 2h10v10H3z"/></svg>' };
+  I.gh = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="6" cy="5.5" r="2.2"/><circle cx="6" cy="18.5" r="2.2"/><circle cx="18" cy="8" r="2.2"/><path d="M6 7.7v8.6M18 10.2c0 4.3-7 3.4-11.2 6.6"/></svg>';
+  I.hist = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 12a9 9 0 103-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>';
+  I.key = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16.5 6.5l3 3M14 9l2 2"/></svg>';
+  const g = ghRepo(), tk = ghToken();
+  m.append(it(I.gh, 'Опубликовать на GitHub', tk ? `Сразу на сайт: ${g.owner}/${g.repo}, ветка ${g.branch} · Ctrl+S` : 'Подключите ключ GitHub — и правки будут уходить на сайт одной кнопкой', ghPublish));
+  if (tk) m.append(it(I.open, 'Загрузить с GitHub', 'Открыть последнюю опубликованную версию', async () => { if (S.dirty && !await confirmBox('Загрузить с GitHub?', 'Несохранённые правки в админке пропадут.', 'Загрузить', true)) return; ghOpen().catch(e => toast(e.message, 'err', 9000)); }));
+  m.append(it(I.hist, 'Версии на GitHub', 'Все публикации: открыть и вернуть любую', ghVersions));
+  m.append(it(I.key, tk ? 'GitHub: ключ и репозиторий' : 'Подключить GitHub', tk ? 'Сменить или забыть ключ, выбрать репозиторий' : 'Один раз вставить ключ доступа — дальше всё одной кнопкой', () => ghConnect()));
   if (S.server) m.append(it(I.up, 'Сохранить на сайт', S.server.enabled ? 'Записать изменения прямо на хостинг (нужен пароль из api.php)' : 'Выключено: впишите пароль в api.php на хостинге', saveServer, !S.server.enabled));
   m.append(it(I.file, 'Скачать index.html', 'Один файл со всеми фото и видео — для любого хостинга и резервной копии', () => saveFile()));
   m.append(it(I.zip, 'Скачать архив для хостинга (.zip)', 'Страница и фото отдельными файлами — сайт грузится быстрее, лучше для SEO. Внутри и админка', () => saveZip()));
   m.append(it(I.open, 'Открыть другой файл', 'Загрузить другую версию index.html', () => { if (!S.dirty || confirm('Есть несохранённые правки. Открыть другой файл?')) showWelcome(null); }));
   m.classList.toggle('hidden');
 }
-function quickSave() { if (!S.doc) return; if (S.server && S.server.enabled) saveServer(); else saveFile(); }
+function quickSave() { if (!S.doc) return; if (ghToken()) ghPublish(); else if (S.server && S.server.enabled) saveServer(); else saveFile(); }
 
 /* ---------- вкладки ---------- */
 const TABS = [
@@ -814,7 +854,7 @@ function pSections(p) {
   p.append(list, h('div', { class: 'row', style: { marginTop: '12px' } }, h('button', { class: 'btn pri', onclick: () => pickTemplate() }, '+ Добавить раздел'), h('button', { class: 'btn', onclick: syncMenu, title: 'Пересобрать пункты меню по видимым разделам' }, 'Собрать меню из разделов')));
   const g = h('div', { class: 'card', style: { marginTop: '18px' } }, h('h3', null, 'Общие блоки'));
   const gl = h('div', { class: 'list' });
-  [['#hdr', 'Шапка: логотип, телефон, кнопка меню'], ['#menu', 'Меню (открывается кнопкой «Меню»)'], ['#loader', 'Заставка при загрузке']].forEach(([sel, nm]) => { const el = $(sel, S.doc); if (el) gl.append(h('div', { class: 'li' + (S.sel === eidOf(el) ? ' sel' : '') }, h('button', { class: 'nm', onclick: () => select(eidOf(el)) }, nm))); });
+  [['#hdr', 'Шапка: логотип, разделы, телефон, кнопка меню'], ['#menu', 'Меню (откроется в превью)'], ['#inq', 'Окно «Узнать цену» (откроется в превью)'], ['#dock', 'Нижняя панель на телефоне (видна в режиме «Телефон»)'], ['#loader', 'Заставка при загрузке']].forEach(([sel, nm]) => { const el = $(sel, S.doc); if (el) gl.append(h('div', { class: 'li' + (S.sel === eidOf(el) ? ' sel' : '') }, h('button', { class: 'nm', onclick: () => select(eidOf(el)) }, nm))); });
   g.append(gl); p.append(g);
 }
 async function pickTemplate() {
@@ -825,15 +865,57 @@ async function pickTemplate() {
   });
   if (v) insertSection(v, S.sel && M(S.sel) && secOf(M(S.sel)) ? eidOf(secOf(M(S.sel))) : null);
 }
-function syncMenu() {
-  const ol = $('#menuList', S.doc); if (!ol) return toast('Меню не найдено', 'err');
-  const items = $$('main > section', S.doc).filter(s => !s.hasAttribute('data-off') && s.getAttribute('data-sec') !== 'hero');
-  structural('Меню собрано из разделов', () => {
-    ol.innerHTML = '';
-    items.forEach((s, i) => { if (!s.id) s.id = uniqueId('razdel'); const li = S.doc.createElement('li'); li.setAttribute('data-item', ''); li.innerHTML = `<a href="#${s.id}"><i data-idx>${pad(i + 1)}</i>${esc(s.getAttribute('data-menu') || s.getAttribute('data-title') || s.getAttribute('data-name') || 'Раздел')}</a>`; ol.append(li); });
-    assignEids(ol);
-  });
-  toast('Меню обновлено: ' + items.length + ' пунктов', 'ok');
+const menuLabel = s => s.getAttribute('data-menu') || s.getAttribute('data-title') || s.getAttribute('data-name') || 'Раздел';
+/* Меню собирается из разделов по группам (Каталог, Выставки, О студии, Покупателям).
+   Пункты, переименованные вручную, сохраняют своё название; кнопки и внешние ссылки остаются на своих местах;
+   скрытые разделы и разделы с «не показывать в меню» из меню убираются; пустая группа прячется. */
+function syncMenu(o = {}) {
+  const box = $('#menuList', S.doc); if (!box) return o.quiet ? 0 : toast('Меню не найдено', 'err');
+  const secs = $$('main > section', S.doc).filter(s => s.getAttribute('data-sec') !== 'hero');
+  const shown = s => !s.hasAttribute('data-off') && !s.hasAttribute('data-nomenu');
+  let n = 0;
+  const run = () => {
+    const groups = $$('.mg[data-group]', box);
+    if (!groups.length) {
+      box.innerHTML = '';
+      secs.filter(shown).forEach((s, i) => { if (!s.id) s.id = uniqueId('razdel'); const li = S.doc.createElement('li'); li.setAttribute('data-item', ''); li.innerHTML = `<a href="#${s.id}"><i data-idx>${pad(i + 1)}</i>${esc(menuLabel(s))}</a>`; box.append(li); n++; });
+      assignEids(box); return;
+    }
+    const keys = groups.map(g => g.getAttribute('data-group'));
+    const fb = keys.includes('about') ? 'about' : keys[0];
+    const grpOf = s => keys.includes(s.getAttribute('data-group')) ? s.getAttribute('data-group') : fb;
+    const ids = new Set(secs.filter(s => s.id).map(s => '#' + s.id));
+    for (const g of groups) {
+      let ul = $('ul', g); if (!ul) { ul = S.doc.createElement('ul'); g.append(ul); }
+      const old = Array.from(ul.children), byHref = new Map();
+      old.forEach(li => { const a = $('a[href^="#"]', li); if (a && !a.hasAttribute('data-filter')) byHref.set(a.getAttribute('href'), li); });
+      const extras = old.map((li, i) => [li, i]).filter(([li]) => { const a = $('a[href^="#"]', li); return !a || a.hasAttribute('data-filter') || !ids.has(a.getAttribute('href')); });
+      const items = secs.filter(s => shown(s) && grpOf(s) === g.getAttribute('data-group')).map(s => {
+        if (!s.id) s.id = uniqueId('razdel');
+        const li = byHref.get('#' + s.id);
+        if (li) { if (o.relabel && o.relabel === s.id) $('a', li).textContent = menuLabel(s); return li; }
+        const nl = S.doc.createElement('li'); nl.setAttribute('data-item', ''); nl.innerHTML = `<a href="#${s.id}">${esc(menuLabel(s))}</a>`; return nl;
+      });
+      extras.forEach(([li, i]) => items.splice(Math.min(i, items.length), 0, li));
+      ul.replaceChildren(...items); n += items.length;
+      if (items.length) g.removeAttribute('data-off'); else g.setAttribute('data-off', '');
+    }
+    assignEids(box);
+  };
+  if (o.quiet) return run();
+  structural('Меню собрано из разделов', run);
+  toast('Меню обновлено: ' + n + ' пунктов', 'ok');
+}
+function menuFields(sec) {
+  const id = eidOf(sec), box = $('#menuList', S.doc), groups = box ? $$('.mg[data-group]', box) : [], navs = $$('.hdr__nav a[data-nav]', S.doc);
+  if (sec.getAttribute('data-sec') === 'hero') return [];
+  const set = (label, fn) => structural(label, () => { const s = M(id); fn(s); syncMenu({ quiet: true, relabel: s.id }); });
+  return [h('div', { class: 'sub-h' }, 'Меню и шапка'),
+    h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !sec.hasAttribute('data-nomenu'), onchange: e => set(e.target.checked ? 'Раздел добавлен в меню' : 'Раздел убран из меню', s => e.target.checked ? s.removeAttribute('data-nomenu') : s.setAttribute('data-nomenu', '')) }), h('i'), h('span', null, 'Показывать в меню')),
+    groups.length ? h('label', { class: 'fld' }, h('span', null, 'Группа меню'), h('select', { class: 'in', onchange: e => set('Группа меню', s => s.setAttribute('data-group', e.target.value)) }, groups.map(g => h('option', { value: g.getAttribute('data-group'), selected: g.getAttribute('data-group') === sec.getAttribute('data-group') }, norm(($('h3', g) || g).textContent))))) : null,
+    h('label', { class: 'fld' }, h('span', null, 'Название в меню', h('em', null, 'пусто — как подпись в шапке')), h('input', { class: 'in', value: sec.getAttribute('data-menu') || '', placeholder: sec.getAttribute('data-title') || '', onchange: e => set('Пункт меню', s => { const v = e.target.value.trim(); v ? s.setAttribute('data-menu', v) : s.removeAttribute('data-menu'); }) })),
+    navs.length ? h('label', { class: 'fld' }, h('span', null, 'Пункт шапки', h('em', null, 'подсвечивается на этом разделе')), h('select', { class: 'in', onchange: e => structural('Пункт шапки', () => { const s = M(id); e.target.value ? s.setAttribute('data-nav', e.target.value) : s.removeAttribute('data-nav'); }) }, h('option', { value: '' }, '— никакой —'), navs.map(a => h('option', { value: a.getAttribute('data-nav'), selected: a.getAttribute('data-nav') === sec.getAttribute('data-nav') }, norm(a.textContent))))) : null,
+  ].filter(Boolean);
 }
 const ICONS = { eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', eyeoff: '<path d="M3 3l18 18M10.6 6.1A10 10 0 0112 6c6.5 0 10 6 10 6a17 17 0 01-3.2 3.9M6.2 6.6A17 17 0 002 12s3.5 7 10 7a9.6 9.6 0 004.3-1"/>', up: '<path d="M12 19V5M6 11l6-6 6 6"/>', down: '<path d="M12 5v14M6 13l6 6 6-6"/>', copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3"/>', trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>', target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/>', dl: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', swap: '<path d="M4 8h13l-4-4M20 16H7l4 4"/>' };
 function iconBtn(ic, title, fn) { return h('button', { class: 'ib', title, onclick: e => { e.stopPropagation(); fn(); }, html: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICONS[ic]}</svg>` }); }
@@ -864,6 +946,7 @@ function pElement(p) {
   const media = el.matches('img[data-m],video[data-m]') ? [el] : $$('img[data-m],video[data-m]', el).slice(0, 4);
   if (media.length && !tx && !isSec) media.forEach(m => p.append(cardMedia(m)));
   if (el.hasAttribute('data-img')) p.append(cardHoverImg(el));
+  const prod = el.closest('[data-product]'); if (prod) p.append(cardProduct(prod));
   const item = el.closest('[data-item]'); if (item) p.append(cardItem(item));
   const sec = secOf(el); if (sec && !isSec) p.append(cardSection(sec, false));
   if (el.id === 'menu' || el.closest('#menu')) p.append(h('div', { class: 'card' }, h('h3', null, 'Меню'), h('p', { class: 'hint' }, 'Пункты меню — это ссылки на разделы. Можно править каждый пункт или собрать меню заново из видимых разделов.'), h('button', { class: 'btn sm', onclick: syncMenu }, 'Собрать меню из разделов')));
@@ -956,6 +1039,33 @@ function cardItem(item) {
       h('button', { class: 'btn sm danger', onclick: () => del(id) }, 'Удалить')),
     item !== M(S.sel) ? h('button', { class: 'btn sm', style: { marginTop: '8px' }, onclick: () => select(id) }, 'Выбрать весь элемент') : null);
 }
+function cardProduct(p) {
+  const pid = eidOf(p), sec = secOf(p);
+  const chips = sec ? $$('.obj__filters [data-f]', sec).filter(c => c.getAttribute('data-f') !== 'all') : [];
+  const pn = $('[data-pn]', p), pd = $('[data-pd]', p), pr = $('[data-price]', p), ask = $('[data-inq]', p);
+  const txt = (el, l, ph, hint) => el ? h('label', { class: 'fld' }, h('span', null, l, hint ? h('em', null, hint) : null), h('input', { class: 'in', value: norm(el.textContent), placeholder: ph || '', onchange: e => { const v = e.target.value.trim(); if (v !== norm(M(eidOf(el)).textContent)) setText(eidOf(el), v); } })) : null;
+  const cat = chips.length ? h('label', { class: 'fld' }, h('span', null, 'Категория в каталоге', h('em', null, 'по ней работает фильтр')), h('select', {
+    class: 'in', onchange: async e => {
+      let v = e.target.value;
+      if (v === '+') {
+        const nm = await promptBox('Новая категория', 'Название кнопки фильтра, например «Бра»');
+        if (!nm) { e.target.value = p.getAttribute('data-cat') || ''; return; }
+        v = 'c' + Date.now().toString(36).slice(-5);
+        const b = S.doc.createElement('button'); b.className = 'chip'; b.setAttribute('type', 'button'); b.setAttribute('data-f', v); b.setAttribute('aria-pressed', 'false'); b.textContent = nm;
+        chips[chips.length - 1].after(b); assignEids(b);
+      }
+      structural('Категория товара', () => { const el = M(pid); v ? el.setAttribute('data-cat', v) : el.removeAttribute('data-cat'); });
+    }
+  }, h('option', { value: '' }, '— без категории —'), chips.map(c => h('option', { value: c.getAttribute('data-f'), selected: c.getAttribute('data-f') === p.getAttribute('data-cat') }, norm(c.textContent))), h('option', { value: '+' }, '+ Новая категория…'))) : null;
+  return h('div', { class: 'card' }, h('h3', null, 'Товар'),
+    txt(pn, 'Название', 'Настольная лампа'),
+    txt(pd, 'Подпись под названием', '№ 01 · материал'),
+    txt(pr, 'Цена', 'Цена по запросу', 'например: 48 000 ₽'),
+    cat,
+    ask ? h('label', { class: 'fld' }, h('span', null, 'Что писать в запросе цены', h('em', null, 'пусто — название и подпись')), h('input', { class: 'in', value: ask.getAttribute('data-inq') || '', placeholder: (pn ? norm(pn.textContent) : '') + (pd ? ' · ' + norm(pd.textContent) : ''), onchange: e => setAttr(eidOf(ask), 'data-inq', e.target.value.trim(), { label: 'Запрос цены' }) })) : null,
+    h('label', { class: 'fld' }, h('span', null, 'Тип товара для поисковиков', h('em', null, 'например «Торшер»')), h('input', { class: 'in', value: p.getAttribute('data-product') || '', onchange: e => setAttr(pid, 'data-product', e.target.value.trim(), { label: 'Тип товара' }) })),
+    h('p', { class: 'hint' }, 'Новый товар: «Дублировать» ниже, затем замените фото (клик по нему) и название. Кнопки фильтра без товаров на сайте прячутся сами.'));
+}
 function cardSection(sec, isSel) {
   const id = eidOf(sec), off = sec.hasAttribute('data-off');
   const c = h('div', { class: 'card' }, h('h3', null, 'Раздел', h('span', { class: 'grow' }), isSel ? null : h('button', { class: 'btn sm', onclick: () => select(id) }, 'Выбрать раздел')));
@@ -964,8 +1074,9 @@ function cardSection(sec, isSel) {
   c.append(
     h('label', { class: 'fld' }, h('span', null, 'Название в админке'), h('input', { class: 'in', value: sec.getAttribute('data-name') || '', onchange: e => setAttr(id, 'data-name', e.target.value.trim(), { label: 'Название раздела' }) })),
     h('label', { class: 'fld' }, h('span', null, 'Подпись в шапке сайта', h('em', null, 'видна по центру сверху')), h('input', { class: 'in', value: sec.getAttribute('data-title') || '', onchange: e => setAttr(id, 'data-title', e.target.value.trim(), { label: 'Подпись раздела', rebuild: true }) })),
-    h('label', { class: 'fld' }, h('span', null, 'Якорь для ссылок', h('em', null, 'латиница, без пробелов')), h('input', { class: 'in', value: sec.id || '', onchange: e => { const v = e.target.value.trim().replace(/[^\w-]/g, '-'); setAttr(id, 'id', v || null, { label: 'Якорь раздела' }); } })),
+    h('label', { class: 'fld' }, h('span', null, 'Якорь для ссылок', h('em', null, 'латиница, без пробелов')), h('input', { class: 'in', value: sec.id || '', onchange: e => { const v = e.target.value.trim().replace(/[^\w-]/g, '-'), old = M(id).id, ex = v && S.doc.getElementById(v); if (ex && ex !== M(id)) { e.target.value = old; return toast('Такой якорь уже есть на странице', 'err'); } structural('Якорь раздела', () => { const s = M(id); if (v) s.id = v; else s.removeAttribute('id'); if (old && v) $$(`a[href="#${old}"]`, S.doc).forEach(a => a.setAttribute('href', '#' + v)); }); } })),
     h('label', { class: 'fld' }, h('span', null, 'Фон раздела'), h('select', { class: 'in', onchange: e => setTheme(id, e.target.value) }, Object.entries(THEMES).map(([k, [l]]) => h('option', { value: k, selected: k === theme }, l)))),
+    ...menuFields(sec),
     h('div', { class: 'row' },
       h('button', { class: 'btn sm', onclick: () => toggleOff(id) }, off ? 'Показать раздел' : 'Скрыть раздел'),
       h('button', { class: 'btn sm', onclick: () => move(id, -1) }, '↑'), h('button', { class: 'btn sm', onclick: () => move(id, 1) }, '↓'),
@@ -1055,7 +1166,7 @@ async function addFiles(files, cb) {
   toast('Обрабатываю ' + files.length + ' файл(ов)…');
   for (const f of files) {
     try {
-      const base = (f.name.replace(/\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9а-яё_-]+/gi, '-').replace(/[^\w-]/g, '').slice(0, 24) || 'file').replace(/^-+|-+$/g, '') || 'file';
+      const base = (f.name.replace(/\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9а-яё_-]+/gi, '-').replace(/[^\w-]/g, '').slice(0, 24) || 'file').replace(/^[-_.]+|[-_.]+$/g, '') || 'file';
       let k = base + '_' + Date.now().toString(36).slice(-5); while (S.media.has(k)) k += 'x';
       let data, dims = null;
       if (f.type.startsWith('video/')) {
@@ -1237,16 +1348,21 @@ function pHistory(p) {
   S.hist.map((s, i) => [s, i]).reverse().forEach(([s, i]) => l.append(h('div', { class: 'li' + (i === S.hist.length - 1 ? ' sel' : '') }, h('span', { class: 'num' }, i + 1), h('button', { class: 'nm', onclick: () => goHistory(i) }, s.label, h('small', null, new Date(s.t).toLocaleTimeString('ru-RU'))))));
   if (S.fut.length) l.prepend(h('p', { class: 'hint' }, 'Отменённых шагов: ' + S.fut.length + ' (вернуть — Ctrl+Shift+Z)'));
   p.append(l);
+  p.append(h('div', { class: 'card', style: { marginTop: '16px' } }, h('h3', null, 'Версии на GitHub'), h('p', { class: 'hint', style: { marginBottom: '8px' } }, 'Каждая публикация хранится на GitHub отдельной версией. Любую можно открыть и вернуть на сайт.'), h('button', { class: 'btn sm', onclick: ghVersions }, 'Показать версии')));
   if (S.server && S.server.enabled) p.append(h('div', { class: 'card', style: { marginTop: '16px' } }, h('h3', null, 'Резервные копии на сервере'), h('p', { class: 'hint', style: { marginBottom: '8px' } }, 'Перед каждым сохранением сервер копирует прежнюю версию сайта.'), h('button', { class: 'btn sm', onclick: showBackups }, 'Показать копии')));
 }
 function pHelp(p) {
   p.append(h('div', { class: 'help', html: `<h2>Как пользоваться</h2>
 <h4>Править текст</h4><p>Дважды нажмите на текст в превью и печатайте. <span class="kbd">Enter</span> — готово, <span class="kbd">Esc</span> — отмена, <span class="kbd">Shift+Enter</span> — новая строка. Курсив и ссылки — во вкладке «Элемент».</p>
 <h4>Заменить фото или видео</h4><p>Нажмите на фото → «Загрузить новый файл». Фото само сожмётся. Не забудьте описание: его читают Яндекс и Google.</p>
-<h4>Списки и карточки</h4><p>Коллекции, товары, вопросы, услуги, шаги — выберите карточку и нажмите «Дублировать», «Выше», «Ниже», «Скрыть» или «Удалить».</p>
-<h4>Разделы</h4><p>Во вкладке «Разделы» — порядок, скрытие, копии и новые разделы из шаблонов. После изменений нажмите «Собрать меню из разделов».</p>
+<h4>Списки и карточки</h4><p>Коллекции, товары, вопросы, услуги, шаги, выставки — выберите карточку и нажмите «Дублировать», «Выше», «Ниже», «Скрыть» или «Удалить».</p>
+<h4>Каталог и цены</h4><p>Нажмите на товар в разделе «Все предметы»: во вкладке «Элемент» появится карточка «Товар» — название, подпись, цена, категория фильтра и текст запроса цены. Новая категория добавляется прямо из списка категорий. Кнопки фильтра без товаров прячутся сами.</p>
+<h4>Окно «Узнать цену» и панель на телефоне</h4><p>Вкладка «Разделы» → «Общие блоки». Окно откроется в превью — правьте тексты и кнопки как обычно. Контакты в нём берутся из вкладки «Контакты».</p>
+<h4>Разделы и меню</h4><p>Во вкладке «Разделы» — порядок, скрытие, копии и новые разделы из шаблонов. У каждого раздела есть группа меню, название пункта и пункт шапки. «Собрать меню из разделов» обновит меню: переименованные вручную пункты и кнопки сохранятся.</p>
 <h4>Контакты</h4><p>Телефон, адрес, мессенджеры меняются в одном месте и сразу везде.</p>
-<h4>Сохранить</h4><ul><li><b>Скачать index.html</b> — один файл со всем внутри. Его можно открыть двойным щелчком или загрузить на любой хостинг.</li><li><b>Архив для хостинга</b> — страница и фото отдельно: сайт открывается быстрее, лучше для SEO. Распакуйте архив в корень сайта.</li><li><b>Сохранить на сайт</b> — если админка открыта на хостинге и в api.php задан пароль: изменения записываются сразу, прежняя версия остаётся в резервной копии.</li></ul>
+<h4>Опубликовать на сайт (GitHub)</h4><p>Кнопка «Опубликовать» (или <span class="kbd">Ctrl+S</span>) отправляет правки прямо в репозиторий GitHub, и через минуту они на сайте. Загружаются только изменённые файлы, лишние фото удаляются. Ключ доступа хранится только в этом браузере и в файлы сайта не попадает. Если сайт успели изменить с другого устройства, админка предупредит. Все публикации видны в «Версии на GitHub» — любую можно вернуть.</p>
+<h4>Как получить ключ GitHub</h4><ol><li>github.com → аватар → Settings → Developer settings → Personal access tokens → <b>Fine-grained tokens</b> → Generate new token.</li><li>Repository access: <b>Only select repositories</b> → репозиторий сайта.</li><li>Permissions → Repository permissions → <b>Contents: Read and write</b>. По желанию <b>Pages: Read-only</b> — чтобы видеть, когда сайт обновился.</li><li>Скопируйте ключ и вставьте в админке: «Сохранить» → «Подключить GitHub».</li></ol>
+<h4>Другие способы сохранить</h4><ul><li><b>Скачать index.html</b> — один файл со всем внутри. Его можно открыть двойным щелчком или загрузить на любой хостинг.</li><li><b>Архив для хостинга</b> — страница и фото отдельно: сайт открывается быстрее, лучше для SEO. Распакуйте архив в корень сайта.</li><li><b>Сохранить на сайт</b> — если админка открыта на хостинге и в api.php задан пароль: изменения записываются сразу, прежняя версия остаётся в резервной копии.</li></ul>
 <h4>Отменить</h4><p><span class="kbd">Ctrl+Z</span> — отменить, <span class="kbd">Ctrl+Shift+Z</span> — вернуть, <span class="kbd">Ctrl+S</span> — сохранить. Вкладка «История» — откат к любой точке.</p>
 <h4>Если что-то пошло не так</h4><p>Несохранённые правки живут в браузере: при следующем открытии админка предложит продолжить. Исходный файл сайта не меняется, пока вы сами его не сохраните.</p>` }));
 }
@@ -1326,7 +1442,7 @@ function buildLd(doc, mediaURL) {
   const pr = productsOf(doc); if (pr.length) graph.push({ '@type': 'ItemList', '@id': url + '#catalog', name: 'Светильники ' + (s.orgName || 'ARTIKUL'), itemListElement: pr.map((p, i) => ({ '@type': 'ListItem', position: i + 1, item: Object.assign({ '@type': 'Product', name: p.name, brand: { '@id': oid } }, p.description ? { description: p.description } : {}, url && mediaURL && p.img && mediaURL(p.img) ? { image: url + mediaURL(p.img) } : {}) })) });
   return { '@context': 'https://schema.org', '@graph': clean(graph) };
 }
-function buildRobots() { const url = siteURL(); let r = ''; for (const ua of ['*', 'Yandex', 'Googlebot', 'GPTBot', 'ClaudeBot', 'PerplexityBot', 'Google-Extended', 'YandexAdditional']) r += `User-agent: ${ua}\nAllow: /\nDisallow: /admin.html\nDisallow: /api.php\nDisallow: /backups/\n\n`; if (url) r += 'Sitemap: ' + url + 'sitemap.xml\n'; return r.trim() + '\n'; }
+function buildRobots() { const url = siteURL(), root = (url.match(/^https?:\/\/[^/]+(\/.*)?$/) || [])[1] || '/'; let r = ''; for (const ua of ['*', 'Yandex', 'Googlebot', 'GPTBot', 'ClaudeBot', 'PerplexityBot', 'Google-Extended', 'YandexAdditional']) r += `User-agent: ${ua}\nAllow: ${root}\nDisallow: ${root}admin.html\nDisallow: ${root}api.php\nDisallow: ${root}backups/\n\n`; if (url) r += 'Sitemap: ' + url + 'sitemap.xml\n'; return r.trim() + '\n'; }
 function buildSitemap() { return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${esc(siteURL())}</loc><lastmod>${new Date().toISOString().slice(0, 10)}</lastmod><changefreq>monthly</changefreq><priority>1.0</priority></url>\n</urlset>\n`; }
 function buildLlms(doc) {
   const s = S.cfg.seo; if ((s.llms || '').trim()) return s.llms.trim() + '\n';
@@ -1349,15 +1465,16 @@ async function ogBlob() {
   return new Promise(r => c.toBlob(r, 'image/jpeg', .86));
 }
 function usedKeys(doc) { const u = new Set(); $$('[data-m]', doc).forEach(e => u.add(e.getAttribute('data-m'))); $$('[data-img]', doc).forEach(e => u.add(e.getAttribute('data-img'))); return [...u].filter(k => S.media.has(k)); }
-async function buildFinal(mode) {
+async function buildFinal(mode, keep = {}) { // keep: файлы, которых нет в админке, но они уже лежат на сайте
   const doc = S.doc.cloneNode(true);
   $$('[data-eid]', doc).forEach(e => e.removeAttribute('data-eid'));
   const keys = usedKeys(doc), files = [];
   const path = k => 'media/' + k + '.' + (EXT[mimeOf(S.media.get(k))] || 'bin');
-  applyHead(doc, { mediaURL: mode === 'external' ? path : null });
+  const map = {};
+  if (mode === 'external') { keys.forEach(k => { map[k] = path(k); files.push({ name: path(k), data: dataToBytes(S.media.get(k)) }); }); Object.assign(map, keep); }
+  applyHead(doc, { mediaURL: mode === 'external' ? (k => map[k] || null) : null });
   let html;
   if (mode === 'external') {
-    const map = {}; keys.forEach(k => { map[k] = path(k); files.push({ name: path(k), data: dataToBytes(S.media.get(k)) }); });
     const hero = $('main > section.hero:not([data-off]) .hero__img', doc);
     $$('img[data-m]', doc).forEach(im => { const k = im.getAttribute('data-m'); if (!map[k]) return; im.setAttribute('src', map[k]); if (im !== hero) im.setAttribute('loading', 'lazy'); im.setAttribute('decoding', 'async'); });
     const mm = doc.createElement('script'); mm.type = 'application/json'; mm.id = 'media-map'; mm.textContent = jsonScript(map);
@@ -1374,6 +1491,7 @@ async function buildFinal(mode) {
 async function seoFiles() {
   const doc = finalDoc(), f = [{ name: 'robots.txt', data: new TextEncoder().encode(buildRobots()) }, { name: 'llms.txt', data: new TextEncoder().encode(buildLlms(doc)) }];
   if (siteURL()) f.push({ name: 'sitemap.xml', data: new TextEncoder().encode(buildSitemap()) });
+  f.push({ name: '.nojekyll', data: new Uint8Array(0) }); // GitHub Pages отдаёт файлы как есть, без Jekyll
   const og = await ogBlob(); if (og) f.push({ name: 'og.jpg', data: new Uint8Array(await og.arrayBuffer()) });
   return f;
 }
@@ -1441,6 +1559,266 @@ async function showBackups() {
     modal('Резервные копии', l, [{ label: 'Закрыть', pri: true, value: null }]);
   } catch (e) { toast(e.message, 'err'); }
 }
+/* =============================================================
+   Публикация на GitHub Pages.
+   Ключ доступа живёт только в этом браузере (sessionStorage, а с галочкой «Запомнить» — localStorage)
+   и уходит только на api.github.com. В файлы сайта, черновик и историю он не попадает.
+   ============================================================= */
+const GHK = 'artikul-gh-token', GHR = 'artikul-gh-repo:' + location.pathname.replace(/[^/]*$/, '');
+function ghToken() { try { return sessionStorage.getItem(GHK) || localStorage.getItem(GHK) || ''; } catch (e) { return ''; } }
+function ghRemembered() { try { return !!localStorage.getItem(GHK); } catch (e) { return false; } }
+function ghSetToken(t, remember) { try { sessionStorage.removeItem(GHK); localStorage.removeItem(GHK); if (t) (remember ? localStorage : sessionStorage).setItem(GHK, t); } catch (e) { } }
+function ghFromLocation() {
+  const m = location.hostname.match(/^([\w-]+)\.github\.io$/i); if (!m) return null;
+  const seg = location.pathname.split('/').filter(Boolean);
+  const repo = seg.length > 1 || (seg.length === 1 && !/\.\w+$/.test(seg[0])) ? decodeURIComponent(seg[0]) : m[1].toLowerCase() + '.github.io';
+  return { owner: m[1], repo };
+}
+function ghRepo() {
+  let saved = null; try { saved = JSON.parse(localStorage.getItem(GHR) || 'null'); } catch (e) { }
+  const cfg = S.cfg && S.cfg.github && S.cfg.github.owner ? S.cfg.github : DEFAULT_CFG.github, loc = ghFromLocation() || {};
+  const g = Object.assign({ owner: '', repo: '', branch: 'main', dir: '' }, cfg, loc, saved || {}, S.ghLocal || {});
+  g.branch = g.branch || 'main';
+  g.dir = String(g.dir || '').replace(/^\/+|\/+$/g, ''); if (g.dir) g.dir += '/';
+  return g;
+}
+const ghEnc = p => p.split('/').map(encodeURIComponent).join('/');
+function ghPagesURL(g) {
+  const loc = ghFromLocation();
+  if (loc && loc.owner.toLowerCase() === g.owner.toLowerCase() && loc.repo.toLowerCase() === g.repo.toLowerCase()) return new URL('./', location.href).href;
+  if (S.cfg && siteURL()) return siteURL();
+  if (/\.github\.io$/i.test(g.repo)) return 'https://' + g.repo.toLowerCase() + '/';
+  return `https://${g.owner.toLowerCase()}.github.io/${g.repo}/`;
+}
+async function ghApi(path, o = {}) {
+  const g = ghRepo(), t = ghToken();
+  const hd = { Accept: o.raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
+  if (t) hd.Authorization = 'Bearer ' + t;
+  if (o.body) hd['Content-Type'] = 'application/json';
+  let r;
+  try { r = await fetch(`https://api.github.com/repos/${encodeURIComponent(g.owner)}/${encodeURIComponent(g.repo)}${path}`, { method: o.method || 'GET', headers: hd, body: o.body ? JSON.stringify(o.body) : undefined, cache: 'no-store' }); }
+  catch (e) { throw Object.assign(new Error('Нет связи с GitHub. Проверьте интернет и попробуйте ещё раз.'), { code: 0 }); }
+  if (r.ok) return o.raw ? r : (r.status === 204 ? null : r.json());
+  let j = null; try { j = await r.json(); } catch (e) { }
+  const msg = (j && j.message) || '', E = m => Object.assign(new Error(m), { code: r.status, gh: msg });
+  if (r.status === 401) throw E('GitHub не принял ключ: он неверный, отозван или истёк. Создайте новый и подключите заново.');
+  if (r.status === 403 && /rate limit/i.test(msg)) throw E('GitHub временно ограничил запросы. Подождите несколько минут.');
+  if (r.status === 403) throw E('У ключа нет нужных прав. При создании ключа выберите этот репозиторий и включите Contents: Read and write.');
+  if (r.status === 404) throw E(path ? 'Не найдено на GitHub: ' + decodeURIComponent(path.split('?')[0]) : `Репозиторий ${g.owner}/${g.repo} не найден или у ключа нет к нему доступа.`);
+  if (r.status === 409) throw E('Репозиторий пуст или занят (' + msg + ').');
+  if (r.status === 422) throw E('GitHub отклонил запрос: ' + msg);
+  throw E('Ошибка GitHub ' + r.status + (msg ? ': ' + msg : ''));
+}
+async function gitSha(bytes) { // такой же отпечаток файла, как у git: sha1("blob <длина>\0" + содержимое)
+  if (!(window.crypto && crypto.subtle)) return null;
+  const head = new TextEncoder().encode('blob ' + bytes.length + '\0'), all = new Uint8Array(head.length + bytes.length);
+  all.set(head); all.set(bytes, head.length);
+  return [...new Uint8Array(await crypto.subtle.digest('SHA-1', all))].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+function b64bytes(u) { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
+async function pool(items, n, fn) { let i = 0; const run = async () => { while (i < items.length) { const it = items[i++]; await fn(it); } }; await Promise.all(Array.from({ length: Math.min(n, items.length) }, run)); }
+
+async function ghConnect(reason) {
+  const g = ghRepo(), had = ghToken(), wasRem = ghRemembered();
+  const tok = h('input', { class: 'in', type: 'password', autocomplete: 'off', spellcheck: 'false', placeholder: 'github_pat_…  или  ghp_…' }); tok.value = had;
+  const rem = h('input', { type: 'checkbox', checked: had ? wasRem : false });
+  const own = h('input', { class: 'in', value: g.owner, placeholder: 'владелец, например eleasing1' }), rep = h('input', { class: 'in', value: g.repo, placeholder: 'репозиторий, например articul' });
+  const br = h('input', { class: 'in', value: g.branch || 'main' }), dir = h('input', { class: 'in', value: g.dir.replace(/\/$/, ''), placeholder: 'пусто — сайт в корне' });
+  const body = h('div', null,
+    reason ? h('p', { class: 'hint', style: { marginBottom: '12px' } }, reason) : null,
+    h('label', { class: 'fld' }, h('span', null, 'Ключ доступа GitHub', h('em', null, 'хранится только в этом браузере')), tok),
+    h('label', { class: 'chk' }, rem, h('i'), h('span', { class: 'hint' }, 'Запомнить на этом компьютере (иначе ключ забудется при закрытии вкладки)')),
+    h('details', { style: { margin: '12px 0' } }, h('summary', null, 'Как получить ключ — 2 минуты'),
+      h('ol', { class: 'hint', html: '<li>Откройте <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a> (войдите в аккаунт, где лежит сайт).</li><li>Token name — любое, например «Админка сайта». Expiration — срок, например 1 год.</li><li>Repository access → <b>Only select repositories</b> → выберите репозиторий сайта.</li><li>Permissions → Repository permissions → <b>Contents: Read and write</b>. По желанию <b>Pages: Read-only</b> — админка будет показывать, когда сайт обновился.</li><li><b>Generate token</b> → скопируйте ключ и вставьте сюда.</li>' })),
+    h('div', { class: 'row', style: { flexWrap: 'nowrap' } }, h('label', { class: 'fld', style: { flex: 1 } }, h('span', null, 'Владелец'), own), h('label', { class: 'fld', style: { flex: 1 } }, h('span', null, 'Репозиторий'), rep)),
+    h('div', { class: 'row', style: { flexWrap: 'nowrap' } }, h('label', { class: 'fld', style: { flex: 1 } }, h('span', null, 'Ветка'), br), h('label', { class: 'fld', style: { flex: 2 } }, h('span', null, 'Папка сайта в репозитории'), dir)),
+    h('div', { class: 'gh-note', html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg><span>Ключ отправляется только на api.github.com. Он не попадает в файлы сайта, черновик и историю правок. Отозвать его можно в любой момент на GitHub.</span>' }));
+  const acts = [{ label: 'Отмена', value: null }]; if (had) acts.push({ label: 'Забыть ключ', danger: true, value: 'forget' }); acts.push({ label: 'Подключить', pri: true, get: () => 'ok' });
+  const v = await modal('Публикация на GitHub', body, acts);
+  if (v === 'forget') { ghSetToken(''); if (S.doc) renderTop(); toast('Ключ удалён из этого браузера', 'ok'); return false; }
+  if (v !== 'ok') return false;
+  const t = tok.value.trim().replace(/^(bearer|token)\s+/i, '');
+  const set = { owner: own.value.trim(), repo: rep.value.trim().replace(/\.git$/, ''), branch: br.value.trim() || 'main', dir: dir.value.trim().replace(/^\/+|\/+$/g, '') };
+  const m = (set.owner + ' ' + set.repo).match(/github\.com\/([\w.-]+)\/([\w.-]+)/); if (m) { set.owner = m[1]; set.repo = m[2].replace(/\.git$/, ''); }
+  const lm = (set.owner + ' ' + set.repo).match(/([\w-]+)\.github\.io\/([\w.-]+)/); if (lm) { set.owner = lm[1]; set.repo = lm[2]; }
+  if (!t) { toast('Вставьте ключ доступа', 'err'); return ghConnect(reason); }
+  if (!set.owner || !set.repo) { toast('Укажите владельца и репозиторий', 'err'); return ghConnect(reason); }
+  const prevLocal = S.ghLocal;
+  ghSetToken(t, rem.checked); S.ghLocal = set;
+  try {
+    const repo = await ghApi('');
+    if (repo.permissions && repo.permissions.push === false) throw new Error('У этого аккаунта нет права записи в ' + repo.full_name + '.');
+    try { localStorage.setItem(GHR, JSON.stringify(set)); } catch (e) { }
+    if (S.cfg) S.cfg.github = Object.assign({}, set);
+    if (S.doc) renderTop();
+    toast('GitHub подключён: ' + repo.full_name + (repo.private ? ' (закрытый репозиторий)' : ''), 'ok', 5000);
+    return true;
+  } catch (e) {
+    ghSetToken(had, wasRem); S.ghLocal = prevLocal;
+    toast(e.message, 'err', 10000); return false;
+  }
+}
+
+async function ghBranchHead(g) {
+  try { return (await ghApi(`/git/ref/heads/${ghEnc(g.branch)}`)).object.sha; }
+  catch (e) {
+    if (e.code !== 404 && e.code !== 409) throw e;
+    const repo = await ghApi('');
+    if (e.code === 409 || !repo.size) { // пустой репозиторий: первый файл создаёт ветку
+      await ghApi(`/contents/${ghEnc(g.dir + '.nojekyll')}`, { method: 'PUT', body: { message: 'Создание сайта ARTIKUL', content: '' } });
+      try { return (await ghApi(`/git/ref/heads/${ghEnc(g.branch)}`)).object.sha; }
+      catch (x) { g.branch = repo.default_branch || 'main'; S.ghLocal = Object.assign({}, S.ghLocal, { branch: g.branch }); return (await ghApi(`/git/ref/heads/${ghEnc(g.branch)}`)).object.sha; }
+    }
+    const base = (await ghApi(`/git/ref/heads/${ghEnc(repo.default_branch)}`)).object.sha;
+    await ghApi('/git/refs', { method: 'POST', body: { ref: 'refs/heads/' + g.branch, sha: base } });
+    return base;
+  }
+}
+async function ghIndexSha(g, at) {
+  const d = g.dir.replace(/\/$/, ''); const l = await ghApi('/contents' + (d ? '/' + ghEnc(d) : '') + '?ref=' + at);
+  const f = Array.isArray(l) && l.find(x => x.name === 'index.html'); return f ? f.sha : null;
+}
+
+/* открыть сайт из репозитория: последнюю версию или любую прошлую (ref) */
+async function ghOpen(ref, label) {
+  const g = ghRepo();
+  if (!g.owner || !g.repo) throw new Error('Не указан репозиторий GitHub.');
+  const busy = h('div', { class: 'mod-bg' }, h('div', { class: 'mod' }, h('h3', null, 'Загружаю сайт с GitHub'), h('p', { class: 'hint' }, label ? 'Версия от ' + label : g.owner + '/' + g.repo + ' · ветка ' + g.branch), h('div', { class: 'prog' }, h('i', { style: { width: '100%', opacity: '.45' } }))));
+  document.body.append(busy);
+  try {
+    const head = (await ghApi(`/git/ref/heads/${ghEnc(g.branch)}`)).object.sha, at = ref || head;
+    const text = await (await ghApi(`/contents/${ghEnc(g.dir + 'index.html')}?ref=${at}`, { raw: true })).text();
+    if (!text.includes('id="site-config"')) throw new Error('В репозитории нет файла сайта ARTIKUL (index.html).');
+    const pages = ghPagesURL(g);
+    const api = u => ghApi(`/contents/${ghEnc(g.dir + u)}?ref=${at}`, { raw: true });
+    const pg = u => fetch(new URL(u, pages));
+    const reuse = ref ? S.media : null;
+    await loadSite(text, 'index.html', pages + 'index.html', 'github', { sources: ref ? [api, pg] : [pg, api], reuse, head });
+    if (ref) {
+      S.loadedSha = await ghIndexSha(g, head).catch(() => null);
+      commit('Возвращена версия от ' + label);
+      toast('Открыта версия от ' + label + '. Проверьте её и нажмите «Опубликовать» — она снова станет сайтом.', 'ok', 10000);
+    }
+  } finally { busy.remove(); }
+}
+
+async function ghVersions() {
+  if (!ghToken() && !await ghConnect('Чтобы видеть версии сайта, подключите GitHub.')) return;
+  const g = ghRepo(); let list;
+  try { list = await ghApi(`/commits?sha=${encodeURIComponent(g.branch)}&path=${encodeURIComponent(g.dir + 'index.html')}&per_page=50`); } catch (e) { return toast(e.message, 'err', 9000); }
+  const l = h('div', { class: 'list' });
+  if (!list.length) l.append(h('p', { class: 'hint' }, 'Версий пока нет.'));
+  list.forEach((c, i) => {
+    const when = new Date(c.commit.author.date).toLocaleString('ru-RU');
+    l.append(h('div', { class: 'li' + (i === 0 ? ' sel' : '') },
+      h('span', { class: 'nm' }, (c.commit.message || 'Без описания').split('\n')[0], h('small', null, when + (i === 0 ? ' · сейчас на сайте' : ''))),
+      h('button', { class: 'btn sm', onclick: async () => {
+        if (S.dirty && !await confirmBox('Открыть эту версию?', 'Несохранённые правки в админке пропадут.', 'Открыть', true)) return;
+        $$('.mod-bg').forEach(x => x.remove());
+        try { await (i === 0 ? ghOpen() : ghOpen(c.sha, when)); } catch (e) { toast(e.message, 'err', 9000); }
+      } }, i === 0 ? 'Открыть' : 'Вернуть')));
+  });
+  modal('Версии сайта на GitHub', h('div', null, h('p', { class: 'hint', style: { marginBottom: '10px' } }, 'Каждая публикация — отдельная версия, ничего не теряется. «Вернуть» откроет старую версию в админке; проверьте её и нажмите «Опубликовать».'), l), [{ label: 'Закрыть', pri: true, value: null }], true);
+}
+
+function ghMessage(changed, removed) {
+  const labels = [...new Set(S.hist.slice(Math.max(1, S.pubMark || 1)).map(s => s.label))];
+  const head = labels.length ? 'Сайт: ' + labels.slice(-3).join('; ') + (labels.length > 3 ? ' и ещё ' + (labels.length - 3) : '') : 'Сайт: обновление';
+  return head.slice(0, 140) + '\n\nИзменено файлов: ' + changed.length + (removed.length ? ', удалено: ' + removed.length : '') + '\n' + changed.slice(0, 30).map(f => '• ' + f.path).join('\n') + '\n\nОпубликовано из админки ARTIKUL';
+}
+
+async function ghPublish() {
+  if (!S.doc) return;
+  if (S.ghBusy) return toast('Публикация уже идёт…');
+  if (!ghToken() || !ghRepo().owner || !ghRepo().repo) { if (!await ghConnect('Подключите GitHub — и правки будут уходить на сайт одной кнопкой.')) return; }
+  if (S.inlineEditing && B()) { B().mode(); }
+  S.ghBusy = true;
+  const g = ghRepo();
+  const pb = h('i'), txt = h('p', { class: 'hint' }, 'Готовлю файлы…');
+  const bg = h('div', { class: 'mod-bg' }, h('div', { class: 'mod' }, h('h3', null, 'Публикую на GitHub'), h('p', { class: 'hint', style: { marginBottom: '4px' } }, g.owner + '/' + g.repo + ' · ветка ' + g.branch), txt, h('div', { class: 'prog' }, pb)));
+  document.body.append(bg);
+  const say = (t, pct) => { txt.textContent = t; if (pct != null) pb.style.width = pct + '%'; };
+  try {
+    say('Проверяю репозиторий…', 3);
+    const head = await ghBranchHead(g);
+    const commitObj = await ghApi(`/git/commits/${head}`);
+    const tree = await ghApi(`/git/trees/${commitObj.tree.sha}?recursive=1`);
+    const have = new Map(tree.tree.filter(e => e.type === 'blob').map(e => [e.path, e.sha]));
+    const remoteIdx = have.get(g.dir + 'index.html');
+    if (S.loadedSha && remoteIdx && remoteIdx !== S.loadedSha) {
+      bg.style.display = 'none';
+      const ans = await modal('Сайт изменили с другого устройства', h('p', { class: 'hint', html: 'Пока вы правили, на GitHub появилась другая версия сайта (другой компьютер, другой человек или ручная загрузка файлов). Если опубликовать ваши правки, та версия будет заменена — но останется в «Версиях на GitHub», её можно будет вернуть.' }),
+        [{ label: 'Отмена', value: null }, { label: 'Открыть версию с GitHub', value: 'load' }, { label: 'Опубликовать мою', danger: true, value: 'force' }]);
+      bg.style.display = '';
+      if (ans === 'load') { bg.remove(); S.ghBusy = false; return ghOpen().catch(e => toast(e.message, 'err', 9000)); }
+      if (ans !== 'force') throw Object.assign(new Error('cancel'), { quiet: true });
+    }
+    // фото, которые не загрузились в админку, но лежат в репозитории, остаются на месте
+    const keep = {}, lost = [];
+    const used = new Set(); $$('[data-m],[data-img]', S.doc).forEach(e => ['data-m', 'data-img'].forEach(a => { const k = e.getAttribute(a); if (k) used.add(k); }));
+    for (const k of used) if (!S.media.has(k)) { const p = [...have.keys()].find(x => x.startsWith(g.dir + 'media/' + k + '.')); if (p) keep[k] = p.slice(g.dir.length); else lost.push(k); }
+    S.cfg.github = { owner: g.owner, repo: g.repo, branch: g.branch, dir: g.dir.replace(/\/$/, '') };
+    say('Собираю страницу…', 8);
+    const { html, files } = await buildFinal('external', keep);
+    const enc = new TextEncoder();
+    const out = [{ name: 'index.html', data: enc.encode(html) }, ...files, ...(await seoFiles())];
+    say('Сравниваю с опубликованной версией…', 12);
+    const todo = [];
+    for (const f of out) { const path = g.dir + f.name, sha = await gitSha(f.data); if (!sha || have.get(path) !== sha) todo.push({ path, f }); }
+    const keepPaths = new Set(out.map(f => g.dir + f.name).concat(Object.values(keep).map(p => g.dir + p)));
+    const removed = [...have.keys()].filter(p => p.startsWith(g.dir + 'media/') && !keepPaths.has(p)).map(path => ({ path }));
+    const real = todo.filter(t => t.f.name !== 'sitemap.xml');
+    if (!real.length && !removed.length) { bg.remove(); markSaved('Изменений нет: на сайте уже эта версия.'); return; }
+    const entries = []; let done = 0;
+    await pool(todo, 4, async t => {
+      const b = await ghApi('/git/blobs', { method: 'POST', body: { content: b64bytes(t.f.data), encoding: 'base64' } });
+      entries.push({ path: t.path, mode: '100644', type: 'blob', sha: b.sha });
+      done++; say(`Загружаю файлы: ${done} из ${todo.length}` + (t.f.data.length > 400000 ? ' · ' + t.f.name : ''), 12 + Math.round(done / todo.length * 72));
+    });
+    removed.forEach(r => entries.push({ path: r.path, mode: '100644', type: 'blob', sha: null }));
+    say('Создаю новую версию сайта…', 88);
+    const nt = await ghApi('/git/trees', { method: 'POST', body: { base_tree: commitObj.tree.sha, tree: entries } });
+    const nc = await ghApi('/git/commits', { method: 'POST', body: { message: ghMessage(real, removed), tree: nt.sha, parents: [head] } });
+    say('Обновляю сайт…', 95);
+    try { await ghApi(`/git/refs/heads/${ghEnc(g.branch)}`, { method: 'PATCH', body: { sha: nc.sha, force: false } }); }
+    catch (e) { if (e.code === 422) throw new Error('Пока шла публикация, на GitHub появилась другая версия. Нажмите «Опубликовать» ещё раз.'); throw e; }
+    S.loadedSha = await gitSha(out[0].data); S.ghHead = nc.sha; S.pubMark = S.hist.length;
+    pb.style.width = '100%'; bg.remove();
+    if (S.source !== 'github') S.source = 'github';
+    markSaved(`Опубликовано: ${real.length} файл(ов)${removed.length ? ', удалено ' + removed.length : ''}. Сайт обновится примерно через минуту.`);
+    if (lost.length) toast('Нет файлов для: ' + lost.slice(0, 6).join(', ') + (lost.length > 6 ? '…' : '') + '. Эти фото не покажутся — замените их.', 'err', 12000);
+    ghWatchDeploy(nc.sha, S.loadedSha);
+  } catch (e) {
+    bg.remove();
+    if (!e.quiet) toast('Не удалось опубликовать: ' + e.message, 'err', 12000);
+    if (e.code === 401) ghConnect('Ключ перестал работать. Вставьте новый.');
+  } finally { S.ghBusy = false; }
+}
+
+/* следим, когда GitHub Pages выложит новую версию */
+async function ghWatchDeploy(commitSha, idxSha) {
+  const g = ghRepo(), live = ghPagesURL(g);
+  S.ghDeploy = { state: 'building', sha: commitSha }; renderTop();
+  try { await ghApi('/pages'); } catch (e) {
+    let up = false; if (e.code === 404) try { up = (await fetch(live + '?_=' + Date.now(), { cache: 'no-store' })).ok; } catch (x) { }
+    if (e.code === 404 && !up) { S.ghDeploy.state = 'error'; renderTop(); return toast(h('span', null, 'Файлы на GitHub, но GitHub Pages выключен. Включите: репозиторий → Settings → Pages → Deploy from a branch → ', h('b', null, g.branch), ' / (root) → Save.'), 'err', 20000); }
+  }
+  for (let i = 0; i < 50; i++) {
+    await new Promise(r => setTimeout(r, i < 8 ? 6000 : 10000));
+    if (!S.ghDeploy || S.ghDeploy.sha !== commitSha) return;
+    try { const b = await ghApi('/pages/builds/latest'); if (b && b.commit === commitSha && b.status === 'errored') { S.ghDeploy.state = 'error'; renderTop(); return toast('GitHub Pages не смог выложить сайт: ' + ((b.error && b.error.message) || 'ошибка сборки') + '. Подробности — во вкладке Actions репозитория.', 'err', 15000); } } catch (e) { }
+    try {
+      const r = await fetch(live + 'index.html?_=' + Date.now(), { cache: 'no-store' });
+      if (r.ok && idxSha && await gitSha(new Uint8Array(await r.arrayBuffer())) === idxSha) {
+        S.ghDeploy.state = 'live'; renderTop();
+        return toast(h('span', null, 'Сайт обновлён: ', h('a', { href: live, target: '_blank', rel: 'noopener' }, live.replace(/^https?:\/\//, ''))), 'ok', 10000);
+      }
+    } catch (e) { }
+  }
+  S.ghDeploy.state = 'slow'; renderTop();
+  toast('GitHub обновляет сайт дольше обычного. Проверьте вкладку Actions в репозитории.', 'err', 12000);
+}
+
 /* ZIP без сжатия: фото и видео и так сжаты */
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 function crc32(u) { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
